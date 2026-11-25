@@ -1,4 +1,11 @@
 .env
 __pycache__/
 *.pyc
-ahkamesharyat/node_modules
+.venv/
+venv/
+node_modules/
+vector_db/
+processed/
+db_export/
+results/
+*.log
