@@ -314,7 +314,7 @@ function App() {
                     <div className="sources-list">
                       {msg.sources.map((s, idx) => (
                         <span key={idx} className="source-tag">
-                          {s.volume} — {lang === "ur" ? "صفحہ" : "Page"} {s.page_range}
+                          {s.volume} — {lang === "ur" ? "صفحہ" : "Page"} {s.page_range}{s.bab ? ` — ${s.bab}` : ""}
                         </span>
                       ))}
                     </div>
