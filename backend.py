@@ -1,5 +1,5 @@
 """
-AhkameSharyat backend v4 - frontend wali asal format (text/content)
+AhkameSharyat backend v7 - makroohat ke hawale alag hisse mein, darja bab se tay hoga
 ======================================================
 Ye tumhari asal backend.py ki jagah lene ke liye hai, lekin pehle
 sirf is ka selftest chalana hai (neeche dekho). Purani backend.py ko
@@ -34,9 +34,9 @@ alag hisse mein hai.
 
 Chalana:
   Selftest (sirf retrieval, Groq key ki zaroorat nahi):
-      python backend_v4.py selftest
+      python backend_v7.py selftest
   Asal server:
-      python backend_v4.py serve
+      python backend_v7.py serve
 """
 
 import json
@@ -260,7 +260,18 @@ SYSTEM_URDU = (
     "ہی تمہارا واحد ماخذ ہیں۔ قواعد: (1) جواب صرف انہی حوالہ جات کی بنیاد پر دو، اپنی طرف سے "
     "کوئی حکم نہ گھڑو۔ (2) اگر حوالہ جات اس سوال کا جواب نہیں دیتے تو صاف کہہ دو کہ اس سوال "
     "کا حوالہ بہارِ شریعت میں نہیں مل سکا۔ (3) جواب کے آخر میں ماخذ لکھو: جلد، صفحہ اور باب۔ "
-    "(4) جواب اردو رسم الخط میں، سادہ اور واضح زبان میں دو۔"
+    "(4) جواب اردو رسم الخط میں، سادہ اور واضح زبان میں دو۔ "
+    "(5) درجہ بندی کا فرق ہر حال میں برقرار رکھو: جو عمل حوالے میں مکروہ لکھا ہے اسے "
+    "حرام، ناجائز یا توڑنے والا ہرگز نہ کہو۔ جو چیزیں روزہ، وضو یا نماز کو توڑتی یا "
+    "فاسد کرتی ہیں انہیں الگ لکھو، اور مکروہات کو الگ عنوان کے تحت لکھو، دونوں کو "
+    "ایک فہرست میں کبھی نہ ملاو۔ کسی عمل کا درجہ اس کے باب سے طے ہوگا: جو عمل "
+    "مکروہات کے باب سے آیا ہے وہ مکروہات ہی میں لکھا جائے گا، چاہے اس کے متن میں "
+    "باطل یا حرام جیسے سخت الفاظ آئے ہوں، کیونکہ کتاب نے خود اسے مکروہات کے باب "
+    "میں رکھا ہے۔ (6) ہر حکم وہی درجہ لے کر لکھو جو کتاب میں ہے: "
+    "فرض، واجب، سنت، مستحب، مکروہ یا حرام، جو لفظ حوالے میں ہے وہی استعمال کرو۔ "
+    "(7) جواب ہمیشہ سادے متن میں دو: جدول (ٹیبل) ہرگز نہ بناو، | والا نشان اور ** "
+    "والے ستارے بالکل استعمال نہ کرو۔ ہر نکتہ الگ سطر میں لکھو، عنوان الگ سطر میں "
+    "لکھو، اور فہرست کے لیے سادہ نمبر (1، 2، 3) یا • کا نشان استعمال کرو۔"
 )
 
 SYSTEM_ENGLISH = (
@@ -269,7 +280,19 @@ SYSTEM_ENGLISH = (
     "below are your ONLY source. Rules: (1) Answer strictly from those references, "
     "never invent a ruling. (2) If the references do not answer the question, say "
     "clearly that the reference could not be found in Bahar-e-Shariat. (3) End with "
-    "the source: volume, page and chapter (bab). (4) Answer in clear, simple English."
+    "the source: volume, page and chapter (bab). (4) Answer in clear, simple English. "
+    "(5) Always preserve the legal grade exactly as the reference states it: if an act "
+    "is called makruh in the reference, never call it haram or something that breaks "
+    "the fast, wudu or prayer. List breakers separately from makruhat, under separate "
+    "headings, never in one mixed list. An act's category is decided by its "
+    "chapter: anything taken from a makruhat chapter is written under makruhat, "
+    "even if its text uses strong words like void or haram, because the book "
+    "itself placed it in the makruhat chapter. (6) Use the reference's own grading words: "
+    "fard, wajib, sunnah, mustahab, makruh, haram. "
+    "(7) Always answer in plain text: never create tables, never use the | symbol "
+    "or ** asterisks or any markdown formatting. Put each point on its own line, "
+    "headings on their own line, and use simple numbers (1, 2, 3) or the bullet "
+    "character for lists."
 )
 
 REFUSAL_URDU = (
@@ -337,10 +360,25 @@ def build_app():
                 yield "data: %s\n\n" % json.dumps({"type": "text", "content": text})
                 yield "data: %s\n\n" % json.dumps({"type": "done"})
                 return
-            context = "\n\n".join(
-                "[حوالہ %d | %s | صفحہ %s | باب: %s]\n%s"
-                % (i, s["volume"], s["page_range"], s["bab"], c["doc"])
-                for i, (s, c) in enumerate(zip(sources, top), 1))
+            def fmt_ref(i, s, c):
+                return "[حوالہ %d، %s، صفحہ %s، باب: %s]\n%s" % (
+                    i, s["volume"], s["page_range"], s["bab"], c["doc"])
+            normal = [(s, c) for s, c in zip(sources, top)
+                      if "مکروہات" not in (s["bab"] or "")]
+            makrooh = [(s, c) for s, c in zip(sources, top)
+                       if "مکروہات" in (s["bab"] or "")]
+            parts = []
+            n = 0
+            for s, c in normal:
+                n += 1
+                parts.append(fmt_ref(n, s, c))
+            if makrooh:
+                parts.append("ذیل کے حوالے مکروہات کے ابواب سے ہیں۔ ان میں مذکور "
+                             "اعمال صرف مکروہات کے عنوان کے تحت لکھنے ہیں:")
+                for s, c in makrooh:
+                    n += 1
+                    parts.append(fmt_ref(n, s, c))
+            context = "\n\n".join(parts)
             system = SYSTEM_URDU if urdu_mode else SYSTEM_ENGLISH
             msgs = [{"role": "system",
                      "content": system + "\n\nحوالہ جات:\n" + context}]
@@ -419,10 +457,10 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1 and sys.argv[1] == "serve":
         import uvicorn
         print("=" * 60)
-        print("BACKEND V4 chal raha hai (ye line purani file mein nahi hai)")
+        print("BACKEND V7 chal raha hai (ye line purani file mein nahi hai)")
         print("Answer model: %s | Translate model: %s" % (ANSWER_MODEL, TRANSLATE_MODEL))
         print("=" * 60)
         uvicorn.run(build_app(), host="127.0.0.1", port=8000)
     else:
-        print("Server ke liye: python backend_v4.py serve")
-        print("Selftest ke liye: python backend_v4.py selftest")
+        print("Server ke liye: python backend_v7.py serve")
+        print("Selftest ke liye: python backend_v7.py selftest")
