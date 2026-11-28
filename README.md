@@ -4,20 +4,32 @@ Bilingual (Urdu / English) Islamic Q&A assistant following Barelvi fiqh of Ala H
 
 ## What it does
 
-- FastAPI backend (`backend.py`, the v2 retrieval pipeline) with a React frontend (black and gold UI, RTL in Urdu, quick questions in both languages, voice input).
+- FastAPI backend (`backend.py`, current version v7: bab-split context so makroohat are never listed as breakers, plain-text answers, bab names in the source chips) with a React frontend (black and gold UI, RTL in Urdu, quick questions in both languages, voice input).
 - Retrieval: Bahar-e-Shariat embedded with `intfloat/multilingual-e5-base` in ChromaDB (collection `bahar_e_shariat_v2`), top 20 fetch, keyword merge, rerank with keyword and bab boosts, and a distance threshold that refuses rather than guessing.
 - Answers: Groq `openai/gpt-oss-120b` (translation and fallback: `openai/gpt-oss-20b`), streaming over SSE, with sources sent first.
 
-## Measured results (22 Nov 2026, 30-question benchmark)
+## Measured results (27 Nov 2026, 84-question benchmark)
 
-| System | Recall@4 | Note |
-| --- | --- | --- |
-| v1 (old chunks, page-overlap check) | 76.7% | keyword benchmark baseline was 73.3% @4 |
-| v2 chunks only | 76.7% | scored under the stricter bab + page check |
-| v2 + Phase 3 rerank | **80.0%** | Urdu-script subset 23/25 |
-| v2 backend selftest | 5/5 | incl. the rutubat question (page 307 chunk at rank 2) |
+The benchmark covers all three volumes and nearly every major chapter, with the correct chapter and page verified for each question. The full question set and scoring rule are published in `benchmark_questions.csv` and `BENCHMARK.md`, so the numbers can be checked, not just believed.
 
-The two remaining benchmark misses are questions whose correct chunk falls outside the top 20 fetch; the backend's keyword merge addresses that class. Roman Urdu questions go through the translation layer in the live app; the offline benchmark tests retrieval without it by design.
+| Measure | Result |
+| --- | --- |
+| Recall@4 (all 84 questions) | **86.9%** (73/84) |
+| Recall@8 | 89.3% (75/84) |
+| Recall@4, Urdu script subset (76 questions) | **94.7%** |
+| Refusal simulation | 3 refusals, all on genuinely missed questions; on this benchmark, never a refusal of an answerable question |
+
+Earlier milestones: the original v1 system scored 73.3% on a 15-topic keyword check and 76.7% under this stricter chapter + page check; bab-aware chunking plus reranking reached 80.0% on the first 30-question version of this benchmark.
+
+## Limitations
+
+- **Not 100%.** Two genuine Urdu misses are known: rajat (general divorce passages crowd out the specific chapter) and ghasb (the word for snatching misleads the keyword merge toward the chapter on sneezing, which shares its opening letters).
+- **Roman Urdu** questions depend on the translation step; measured without it, as the offline benchmark does, they score far lower than in the live app.
+- **Run variance.** The answer is complete when the needed passages reach the top 5; occasionally a relevant section is retrieved lower and the answer is shorter, though not wrong.
+- **Local only.** The app is not deployed yet; a deployment pack exists but no public instance is running.
+- **Data not included.** The book text and vector database are not in this repo, so a clone cannot run the full system without rebuilding the data pipeline (the build scripts are included).
+- **Free-tier model dependence.** The answer model is a hosted free-tier LLM; when Groq retired the original model in Aug 2026, the backend had to migrate (it now falls back automatically).
+- A reranking improvement aimed at the known misses is under experiment; results will replace the numbers above only when measured on this same benchmark, and a frozen held-out question set (never used for tuning) will be run once at the end as an untouched check.
 
 ## Setup
 
@@ -30,6 +42,7 @@ The two remaining benchmark misses are questions whose correct chunk falls outsi
 
 - `backend.py` - the live backend (v2 retrieval pipeline, translation, answers, SSE in the frontend's format). The original May 2026 backend remains in this repo's first commit.
 - `ahkamesharyat/` - React frontend (Create React App, `src/App.js`).
+- `benchmark_questions.csv`, `BENCHMARK.md` - the 84 benchmark questions with verified ground truth, and how they are scored.
 - `build_v2.py`, `eval_v2.py`, `eval_phase3.py` - chunking + embedding, benchmark, and retrieval test scripts (run against the local data folder, which is not in this repo).
 - `baseline_v2.py`, `extract_headings_sample.py` - diagnosis and heading sampling tools.
 
