@@ -9,7 +9,9 @@ const content = {
     placeholder: "Write your question...",
     send: "Send",
     quickLabel: "Common Questions",
-    sourcesLabel: "References",
+    sourcesLabel: "Original passages from Bahar-e-Shariat",
+    aiLabel: "AI-generated summary, verify with the passages above",
+    disclaimer: "This is a search tool over Bahar-e-Shariat, not a fatwa. For your own situation, ask a qualified mufti.",
     copied: "Copied!",
     questions: [
       "How to make intention for prayer?",
@@ -25,7 +27,9 @@ const content = {
     placeholder: "اپنا سوال لکھیں...",
     send: "بھیجیں",
     quickLabel: "عام سوالات",
-    sourcesLabel: "حوالہ جات",
+    sourcesLabel: "بہارِ شریعت کی اصل عبارات",
+    aiLabel: "اے آئی کا خلاصہ، اوپر دی گئی عبارات سے تصدیق کریں",
+    disclaimer: "یہ بہارِ شریعت میں تلاش کا ذریعہ ہے، فتویٰ نہیں۔ اپنے معاملے کے لیے مستند مفتی سے رجوع کریں۔",
     copied: "کاپی ہوگیا!",
     questions: [
       "نماز کی نیت کیسے کریں؟",
@@ -219,6 +223,7 @@ function App() {
       const decoder = new TextDecoder();
       let fullText = "";
       let sources = [];
+      let mode = "answer";
       let started = false;
 
       while (true) {
@@ -234,12 +239,13 @@ function App() {
             const parsed = JSON.parse(jsonStr);
             if (parsed.type === "sources") {
               sources = parsed.sources;
-              setMessages([...updatedMessages, { role: "bot", text: "", sources, loading: false }]);
+              mode = parsed.mode || "answer";
+              setMessages([...updatedMessages, { role: "bot", text: "", sources, mode, loading: false }]);
               started = true;
             } else if (parsed.type === "text") {
               fullText += parsed.content;
               if (started) {
-                setMessages([...updatedMessages, { role: "bot", text: fullText, sources, loading: false }]);
+                setMessages([...updatedMessages, { role: "bot", text: fullText, sources, mode, loading: false }]);
               }
             } else if (parsed.type === "done") {
               setIsLoading(false);
@@ -288,6 +294,24 @@ function App() {
               <QuranBookLoader lang={lang} />
             ) : (
               <>
+                {msg.role === "bot" && msg.sources && msg.sources.length > 0 && (
+                  <div className="sources-section">
+                    <p className="sources-label">📖 {t.sourcesLabel}</p>
+                    {msg.sources.map((s, idx) => (
+                      <div key={idx} className="passage-card">
+                        <p className="passage-head">
+                          {s.volume} — {lang === "ur" ? "صفحہ" : "Page"} {s.page_range}{s.bab ? ` — ${s.bab}` : ""}
+                        </p>
+                        {s.text && <p className="passage-text" dir="rtl">{s.text}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {msg.role === "bot" && msg.text && msg.sources && msg.sources.length > 0 && msg.mode !== "passages_only" && (
+                  <p className="ai-label">{t.aiLabel}</p>
+                )}
+
                 {/* Clean HTML Text Alignment Element with Layout Direction Security */}
                 <div style={{ 
                   whiteSpace: "pre-wrap", 
@@ -309,16 +333,7 @@ function App() {
                 )}
 
                 {msg.role === "bot" && msg.sources && msg.sources.length > 0 && (
-                  <div className="sources-section">
-                    <p className="sources-label">📖 {t.sourcesLabel}</p>
-                    <div className="sources-list">
-                      {msg.sources.map((s, idx) => (
-                        <span key={idx} className="source-tag">
-                          {s.volume} — {lang === "ur" ? "صفحہ" : "Page"} {s.page_range}{s.bab ? ` — ${s.bab}` : ""}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
+                  <p className="disclaimer">{t.disclaimer}</p>
                 )}
               </>
             )}
