@@ -306,6 +306,35 @@ REFUSAL_ENGLISH = (
     "rephrasing the question, or consult a qualified scholar."
 )
 
+# ---------------------------------------------------------------- v8: safety
+# Hassas mauzuaat: in abwab ke sawalon par AI ka khulasa NAHI banta,
+# sirf kitab ki asal عبارات dikhayi jati hain aur mufti se rujoo ki
+# hidayat di jati hai. Pehchan chunk ke bab se hoti hai jo metadata
+# mein pehle se maujood hai.
+HIGH_STAKES_PATTERNS = [normalize(p) for p in (
+    "طلاق", "رجعت", "خلع", "ظہار", "ایلا", "لعان", "عدت",
+    "نکاح", "محرمات", "مہر",
+    "میراث", "فرائض", "عصبات", "وصیت",
+    "قسم", "کفر", "حدود",
+)]
+
+
+def is_high_stakes(bab):
+    nb = normalize(bab or "")
+    return any(p in nb for p in HIGH_STAKES_PATTERNS)
+
+
+NOTICE_URDU = (
+    "یہ ایک حساس موضوع ہے، اس لیے یہاں اے آئی کا خلاصہ نہیں دیا جا رہا۔ "
+    "اوپر بہارِ شریعت کی اصل عبارات دکھا دی گئی ہیں۔ اپنے معاملے کے لیے "
+    "کسی مستند مفتی صاحب سے رجوع فرمائیں۔"
+)
+NOTICE_ENGLISH = (
+    "This is a sensitive topic, so no AI summary is given here. The "
+    "original passages from Bahar-e-Shariat are shown above. For your "
+    "own situation, please consult a qualified mufti."
+)
+
 
 # ---------------------------------------------------------------- app
 def build_app():
@@ -350,14 +379,24 @@ def build_app():
             "volume": c["meta"].get("volume", ""),
             "page_range": c["meta"].get("page_range", ""),
             "bab": c["meta"].get("bab", ""),
+            "text": c["doc"],
         } for c in top]
+        mode = "answer"
+        if not refused and any(is_high_stakes(s["bab"]) for s in sources):
+            mode = "passages_only"
 
         def stream():
             yield "data: %s\n\n" % json.dumps(
-                {"type": "sources", "sources": sources, "refused": refused})
+                {"type": "sources", "sources": sources,
+                 "refused": refused, "mode": mode})
             if refused:
                 text = REFUSAL_URDU if urdu_mode else REFUSAL_ENGLISH
                 yield "data: %s\n\n" % json.dumps({"type": "text", "content": text})
+                yield "data: %s\n\n" % json.dumps({"type": "done"})
+                return
+            if mode == "passages_only":
+                note = NOTICE_URDU if urdu_mode else NOTICE_ENGLISH
+                yield "data: %s\n\n" % json.dumps({"type": "text", "content": note})
                 yield "data: %s\n\n" % json.dumps({"type": "done"})
                 return
             def fmt_ref(i, s, c):
@@ -457,7 +496,7 @@ if __name__ == "__main__":
     elif len(sys.argv) > 1 and sys.argv[1] == "serve":
         import uvicorn
         print("=" * 60)
-        print("BACKEND V7 chal raha hai (ye line purani file mein nahi hai)")
+        print("BACKEND V8 chal raha hai (ye line purani file mein nahi hai)")
         print("Answer model: %s | Translate model: %s" % (ANSWER_MODEL, TRANSLATE_MODEL))
         print("=" * 60)
         uvicorn.run(build_app(), host="127.0.0.1", port=8000)
