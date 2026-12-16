@@ -2,6 +2,10 @@
 
 Bilingual (Urdu / English) Islamic Q&A assistant following Barelvi fiqh of Ala Hazrat Imam Ahmed Raza Khan, with retrieval over Bahar-e-Shariat. Ask in Urdu script, Roman Urdu, or English; answers come only from the book, with volume, page, and bab cited.
 
+Sawal Urdu, Roman Urdu ya English mein poochho. Jawab sirf Bahar-e-Shariat se, volume, page aur bab ke citation ke saath. Citation na mile to system mana kar deta hai, guess nahi karta.
+
+Recall@4 86.9% on an 84-question verified benchmark (details below).
+
 ## What it does
 
 - FastAPI backend (`backend.py`, current version v7: bab-split context so makroohat are never listed as breakers, plain-text answers, bab names in the source chips) with a React frontend (black and gold UI, RTL in Urdu, quick questions in both languages, voice input).
